@@ -54,7 +54,7 @@ class Astroway
 {
     use HasServices;
 
-    public const VERSION = '1.12.0';
+    public const VERSION = '1.12.1';
 
     public const DEFAULT_BASE_URL = 'https://api.astroway.info/v1';
 

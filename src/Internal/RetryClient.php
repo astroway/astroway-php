@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Astroway\Internal;
 
+use Astroway\Errors\Classify;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Client\NetworkExceptionInterface;
@@ -61,12 +62,25 @@ final class RetryClient implements ClientInterface
                 throw $e;
             }
 
-            if (!isset($this->retryable[$response->getStatusCode()]) || $attempt >= $this->maxRetries) {
+            if (!isset($this->retryable[$response->getStatusCode()]) || $attempt >= $this->maxRetries || $this->isSpentLimit($response)) {
                 return $response;
             }
             $this->sleep($this->computeDelay($response, $attempt));
             $attempt++;
         }
+    }
+
+    /** A 429 that means "no credits left": waiting a second does not bring them back. */
+    private function isSpentLimit(ResponseInterface $response): bool
+    {
+        // A stream that cannot be rewound is left for the caller to read.
+        if ($response->getStatusCode() !== 429 || !$response->getBody()->isSeekable()) {
+            return false;
+        }
+        $body = json_decode((string) $response->getBody(), true);
+        $response->getBody()->rewind();
+
+        return is_array($body) && in_array($body['error']['code'] ?? null, Classify::QUOTA_CODES, true);
     }
 
     private function computeDelay(ResponseInterface $response, int $attempt): int

@@ -34,7 +34,7 @@ class ApiError extends RuntimeException
     /** HTTP status code, or null for connection / timeout. */
     public readonly ?int $status;
 
-    /** Server-provided error code (e.g. INVALID_KEY, OUT_OF_CREDITS). */
+    /** Server-provided error code (e.g. INVALID_KEY, CREDITS_EXHAUSTED). */
     public readonly ?string $errorCode;
 
     /** Raw response body (parsed if JSON, raw string otherwise, null when unavailable). */

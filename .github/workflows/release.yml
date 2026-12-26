@@ -11,24 +11,35 @@ on:
 # and creates the GitHub Release entry. Packagist picks up the new version
 # from the tag automatically — no token needed.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  # composer install runs dependency code, so this job holds no write token.
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: none
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
+
+  # Only gh and the tag name here: no checkout, no dependency code next to the token.
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TAG" --notes "Release ${TAG}. See CHANGELOG.md for details."
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "Release ${TAG}. See CHANGELOG.md for details."
           fi

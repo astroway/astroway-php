@@ -23,6 +23,27 @@ final class RefinedErrorsTest extends TestCase
         $aw->post('/chart', body: []);
     }
 
+    public function testSpentLimitsOn429ClassifyAsQuotaExceeded(): void
+    {
+        foreach (['CREDITS_EXHAUSTED', 'KEY_BUDGET_EXHAUSTED', 'SPEND_CAP_REACHED'] as $code) {
+            $answer = static fn (): Response => new Response(429, [], (string) json_encode([
+                'ok' => false, 'error' => ['code' => $code, 'message' => 'limit'],
+            ]));
+            // A second request would get a 500 and fail the test.
+            $aw = new Astroway([
+                'apiKey' => 'aw_test_x',
+                'httpClient' => new MockHttpClient([$answer(), new Response(500)]),
+                'retry' => ['maxRetries' => 1, 'baseDelayMs' => 1],
+            ]);
+            try {
+                $aw->post('/chart', body: []);
+                self::fail($code);
+            } catch (QuotaExceededError $e) {
+                self::assertSame($code, $e->errorCode);
+            }
+        }
+    }
+
     public function testHttp402ClassifiesAsQuotaExceeded(): void
     {
         $aw = $this->makeClient(new Response(402, [], json_encode([
